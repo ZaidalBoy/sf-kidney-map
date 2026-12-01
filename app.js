@@ -268,22 +268,56 @@
 
   function initLeafletMap() {
     const map = L.map("leaflet-map", {
-      center: [37.76, -122.442],
-      zoom: 12,
+      center: [37.764, -122.438],
+      zoom: 12.25,
+      zoomSnap: 0.25,
       minZoom: 11,
       maxZoom: 16,
       zoomControl: true,
     });
 
-    L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
-      attribution:
-        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
-      subdomains: "abcd",
-      maxZoom: 19,
-    }).addTo(map);
+    L.tileLayer(
+      "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}",
+      {
+        attribution: "Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ",
+        maxZoom: 16,
+      }
+    ).addTo(map);
+
+    map.on("zoomend", () => {
+      if (state.showLabels) renderLeafletLabels();
+    });
 
     state.leafletMap = map;
     renderLeafletLayer();
+  }
+
+  function renderLeafletLabels() {
+    if (!state.leafletMap) return;
+    for (const marker of state.labelMarkers) {
+      state.leafletMap.removeLayer(marker);
+    }
+    state.labelMarkers = [];
+    if (!state.showLabels) return;
+
+    const zoom = state.leafletMap.getZoom();
+    const microZips = new Set(["94104", "94105", "94111"]);
+
+    for (const feature of state.geojson.features) {
+      const z = feature.properties.zcta;
+      if (zoom < 13 && microZips.has(z)) continue;
+      const [lat, lon] = feature.properties.centroid;
+      const marker = L.marker([lat, lon], {
+        interactive: false,
+        icon: L.divIcon({
+          className: "zip-map-label",
+          html: z,
+          iconSize: [40, 14],
+          iconAnchor: [20, 7],
+        }),
+      }).addTo(state.leafletMap);
+      state.labelMarkers.push(marker);
+    }
   }
 
   function renderLeafletLayer() {
@@ -292,10 +326,6 @@
     if (state.geoLayer) {
       state.leafletMap.removeLayer(state.geoLayer);
     }
-    for (const marker of state.labelMarkers) {
-      state.leafletMap.removeLayer(marker);
-    }
-    state.labelMarkers = [];
 
     state.geoLayer = L.geoJSON(state.geojson, {
       style: styleFeature,
@@ -316,22 +346,10 @@
             selectZcta(feature.properties.zcta, false);
           },
         });
-
-        if (state.showLabels) {
-          const [lat, lon] = feature.properties.centroid;
-          const marker = L.marker([lat, lon], {
-            interactive: false,
-            icon: L.divIcon({
-              className: "zip-map-label",
-              html: feature.properties.zcta,
-              iconSize: [40, 14],
-              iconAnchor: [20, 7],
-            }),
-          }).addTo(state.leafletMap);
-          state.labelMarkers.push(marker);
-        }
       },
     }).addTo(state.leafletMap);
+
+    renderLeafletLabels();
   }
 
   function renderSvgFallback() {
