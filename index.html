@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>San Francisco Kidney & Cardiometabolic Health Atlas | CDC PLACES</title>
+  <meta
+    name="description"
+    content="Interactive ZIP Code (ZCTA) prevalence heatmap of Chronic Kidney Disease (CDC PLACES 2023) alongside Diabetes and High Blood Pressure (CDC PLACES 2025) in San Francisco, CA."
+  />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    crossorigin=""
+  />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="site-header">
+      <div class="header-title-group">
+        <p class="eyebrow">San Francisco · Public Health Spatial Snapshot</p>
+        <h1>San Francisco Kidney &amp; Cardiometabolic Atlas</h1>
+        <p class="subtitle">
+          Adult prevalence estimates by ZIP Code Tabulation Area (ZCTA) from CDC PLACES
+        </p>
+      </div>
+
+      <div class="controls-bar" role="group" aria-label="Health measure selector">
+        <button
+          type="button"
+          id="btn-kidney"
+          class="measure-btn is-active"
+          data-measure="kidney_2023"
+        >
+          <span class="btn-label">Chronic Kidney Disease</span>
+          <span class="btn-tag tag-legacy">2023 Release · 2021 Data</span>
+        </button>
+        <button
+          type="button"
+          id="btn-diabetes"
+          class="measure-btn"
+          data-measure="diabetes_2025"
+        >
+          <span class="btn-label">Diagnosed Diabetes</span>
+          <span class="btn-tag tag-recent">2025 Release · 2023 Data</span>
+        </button>
+        <button
+          type="button"
+          id="btn-bphigh"
+          class="measure-btn"
+          data-measure="bphigh_2025"
+        >
+          <span class="btn-label">High Blood Pressure</span>
+          <span class="btn-tag tag-recent">2025 Release · 2023 Data</span>
+        </button>
+      </div>
+    </header>
+
+    <div id="caveat-banner" class="caveat-banner" role="status">
+      <div class="caveat-icon" aria-hidden="true">i</div>
+      <div id="caveat-text" class="caveat-text">
+        <strong>Dataset note:</strong> CDC discontinued the Chronic Kidney Disease (<code>KIDNEY</code>) measure starting in PLACES 2024. This layer shows the latest available ZCTA-level estimates (<strong>PLACES 2023 release</strong>, modeled from 2021 BRFSS self-reported diagnoses). Toggle to Diabetes or High Blood Pressure for <strong>PLACES 2025</strong> (2023 BRFSS) data.
+      </div>
+    </div>
+
+    <main class="workspace-grid">
+      <section class="map-panel" aria-label="San Francisco ZCTA prevalence map">
+        <div class="map-toolbar">
+          <div class="map-toolbar-left">
+            <span id="active-layer-title" class="layer-title">Chronic Kidney Disease (Adults 18+)</span>
+            <span id="active-layer-sub" class="layer-sub">Crude prevalence (%) · 27 SF ZCTAs</span>
+          </div>
+          <div class="map-toolbar-actions">
+            <button type="button" id="btn-toggle-labels" class="tool-btn" aria-pressed="true">
+              ZIP Labels: On
+            </button>
+            <button type="button" id="btn-reset-view" class="tool-btn">
+              Reset View
+            </button>
+          </div>
+        </div>
+
+        <div id="map-container" class="map-container">
+          <div id="leaflet-map" class="leaflet-map"></div>
+          <div id="svg-fallback" class="svg-fallback" hidden></div>
+
+          <div id="hover-pill" class="hover-pill" hidden>
+            <div class="hover-zip"></div>
+            <div class="hover-metric"></div>
+          </div>
+
+          <div class="legend-card" aria-label="Map color scale legend">
+            <div class="legend-header">
+              <span id="legend-title">Crude Prevalence (%)</span>
+              <span id="legend-range" class="mono"></span>
+            </div>
+            <div id="legend-ramp" class="legend-ramp"></div>
+            <div id="legend-ticks" class="legend-ticks mono"></div>
+          </div>
+        </div>
+      </section>
+
+      <aside class="inspector-panel" aria-label="ZIP code details and rankings">
+        <div class="summary-strip">
+          <div class="stat-box">
+            <span class="stat-label">SF Weighted Avg</span>
+            <span id="stat-sf-avg" class="stat-value mono">--</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">ZCTA Range</span>
+            <span id="stat-sf-range" class="stat-value mono">--</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Est. Adults Affected</span>
+            <span id="stat-sf-count" class="stat-value mono">--</span>
+          </div>
+        </div>
+
+        <section id="detail-card" class="detail-card" aria-live="polite">
+          <div class="detail-header">
+            <div>
+              <span id="detail-zip" class="detail-zip mono">94108</span>
+              <h2 id="detail-neighborhood" class="detail-neighborhood">Chinatown / Nob Hill (East)</h2>
+            </div>
+            <span id="detail-pop" class="pop-badge mono">12,100 adults (18+)</span>
+          </div>
+
+          <div class="primary-readout">
+            <div class="readout-main">
+              <span id="detail-measure-name" class="readout-label">Chronic Kidney Disease</span>
+              <span id="detail-value" class="readout-value mono">--%</span>
+            </div>
+            <div class="readout-meta">
+              <span id="detail-ci" class="mono">95% CI: --</span>
+              <span id="detail-est-count" class="mono">~-- adults</span>
+            </div>
+          </div>
+
+          <div class="cross-metrics">
+            <div class="cross-item">
+              <span class="cross-label">CKD <small>(2021)</small></span>
+              <span id="cross-ckd" class="cross-val mono">--</span>
+            </div>
+            <div class="cross-item">
+              <span class="cross-label">Diabetes <small>(2023)</small></span>
+              <span id="cross-dm" class="cross-val mono">--</span>
+            </div>
+            <div class="cross-item">
+              <span class="cross-label">High BP <small>(2023)</small></span>
+              <span id="cross-bp" class="cross-val mono">--</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="ranking-card">
+          <div class="ranking-controls">
+            <label for="zip-search" class="sr-only">Filter ZIP codes or neighborhoods</label>
+            <input
+              type="search"
+              id="zip-search"
+              class="search-input"
+              placeholder="Filter ZIP or neighborhood..."
+            />
+            <label for="sort-select" class="sr-only">Sort ZCTAs</label>
+            <select id="sort-select" class="sort-select">
+              <option value="desc">Highest %</option>
+              <option value="asc">Lowest %</option>
+              <option value="zip">ZIP Code</option>
+            </select>
+          </div>
+          <div id="zcta-list" class="zcta-list" role="list"></div>
+        </section>
+      </aside>
+    </main>
+
+    <footer class="site-footer">
+      <div class="footer-grid">
+        <div>
+          <h3>Data Sources &amp; Methodology</h3>
+          <p>
+            Static snapshot compiled from the CDC Socrata API on <code>data.cdc.gov</code>:
+            <strong>PLACES ZCTA 2023 Release</strong> (dataset <code>9umn-c3jf</code>, BRFSS 2021) for
+            Chronic Kidney Disease and <strong>PLACES ZCTA 2025 Release</strong> (dataset <code>qnzd-25i4</code>,
+            BRFSS 2023) for Diagnosed Diabetes and High Blood Pressure. Boundaries are US Census 2020 ZCTAs (TIGERweb).
+          </p>
+        </div>
+        <div>
+          <h3>Interpretation Notes</h3>
+          <p>
+            PLACES values are model-based <strong>crude prevalence</strong> estimates among adults aged 18+, not
+            age-adjusted rates—neighborhoods with older residents (or small residential bases such as <code>94104</code>)
+            can show higher crude percentages. Self-reported CKD reflects diagnosed awareness rather than total
+            clinical prevalence including undiagnosed early stages.
+          </p>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    crossorigin=""
+  ></script>
+  <script src="app.js"></script>
+</body>
+</html>
